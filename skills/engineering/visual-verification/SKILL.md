@@ -77,6 +77,7 @@ When `device_list` shows no iOS device, the Mac has no simulator runtime. `xcode
 1. `shot open <path>`, then `shot screenshot <file>.png`; Read it.
 2. For a UI flow: `shot record start`, drive with `shot open` / `shot click`, `shot record stop`. Read `keyframes.png` and confirm the flow shows before attaching.
 3. `shot pr-image <file>` and paste the markdown into the PR body, or add `--pr <number>`.
+4. If you already posted screenshots on that PR, replace that comment's body with the new markdown (`gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id> -f body=...`) instead of posting another comment.
 
 ## `.shot.json` (repo root, optional)
 
