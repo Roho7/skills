@@ -64,6 +64,7 @@ function loadConfig() {
   if (env.SHOT_BASE_URL) (cfg.baseUrl = env.SHOT_BASE_URL), sources.push('SHOT_BASE_URL');
   if (env.SHOT_CDP_PORT) (cfg.cdpPort = Number(env.SHOT_CDP_PORT)), sources.push('SHOT_CDP_PORT');
   if (env.SHOT_PROFILE) (cfg.profile = env.SHOT_PROFILE), sources.push('SHOT_PROFILE');
+  if (env.SHOT_REFUSE_CLICKS) (cfg.refuseClicks = env.SHOT_REFUSE_CLICKS), sources.push('SHOT_REFUSE_CLICKS');
   cfg.profile = path.resolve(expandHome(cfg.profile));
   cfg.cdpPort = Number(cfg.cdpPort);
   return Object.assign(cfg, { sources });

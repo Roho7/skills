@@ -89,6 +89,6 @@ Config = defaults, then `.shot.json`, then env. State lives in `<git dir>/shot` 
 | `cdpPort` | `9333` | `SHOT_CDP_PORT` |
 | `profile` | `~/.shot/profiles/<main worktree name>` | `SHOT_PROFILE` |
 | `auth` | unset: `{ checkPath, loginPath, cookie }` (cookie is a regex) enables `whoami`, `login`, and keeping sign-in on `reset` | |
-| `refuseClicks` | `place\|pay\|order\|submit\|…\|checkout\|buy` (regex) | |
+| `refuseClicks` | `place\|pay\|order\|submit\|…\|checkout\|buy` (regex) || `SHOT_REFUSE_CLICKS` |
 
 Chrome allows one instance per profile: when another worktree's Chrome holds it, `shot` adopts that Chrome's port (unless `SHOT_CDP_PORT` is set). Isolate with `SHOT_PROFILE=<empty dir> SHOT_CDP_PORT=<free port>`.
