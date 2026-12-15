@@ -12,7 +12,7 @@ const OVERVIEW = `shot — drive a browser, take legible screenshots, record GIF
 Usage: shot <command> [args] [--flags]
        shot <command> --help     detailed usage for one command
 
-Config: defaults <- <repo>/.shot.json <- SHOT_BASE_URL / SHOT_CDP_PORT / SHOT_PROFILE. State lives in <git dir>/shot.
+Config: defaults <- <repo>/.shot.json <- SHOT_BASE_URL / SHOT_CDP_PORT / SHOT_PROFILE / SHOT_REFUSE_CLICKS. State lives in <git dir>/shot.
 
 Commands:
 ${Object.entries(registry)
