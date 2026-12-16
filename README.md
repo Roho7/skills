@@ -27,6 +27,18 @@ Some skills ship scripts with their own setup (for example `npm install` for `vi
 
 Cursor cloud VMs use `scripts/cloud-bootstrap.sh`.
 
+## checkout
+
+`bin/checkout` detaches a GitHub PR's head in your local clone and opens Cursor there, so Cursor's GitHub PR extension can review it. It needs zsh, `git` and `gh`. Put it on PATH from your shell rc, and set your aliases and clone root there:
+
+```bash
+export PATH="/path/to/skills/bin:$PATH"
+export CHECKOUT_REPOS="op=owner/repo-one gp=owner/repo-two"   # alias=owner/repo pairs
+export CHECKOUT_CODE_DIR="$HOME/code"                          # searched for clones when you run checkout outside a repo
+```
+
+Run it as `checkout <n>`, `checkout <alias|repo> <n>` or `checkout <github-pr-url>`.
+
 ## Skills
 
 <!-- skills:start -->
