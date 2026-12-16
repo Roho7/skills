@@ -1,0 +1,248 @@
+#!/usr/bin/env zsh
+emulate zsh
+setopt extendedglob
+
+# Repo aliases, as space-separated alias=owner/repo pairs, e.g. CHECKOUT_REPOS="op=me/one gp=me/two".
+# CHECKOUT_CODE_DIR is where local clones are searched when you run checkout outside a repo.
+typeset -A CHECKOUT_ALIASES
+for _pair in ${=CHECKOUT_REPOS}; do
+  CHECKOUT_ALIASES[${_pair%%=*}]=${_pair#*=}
+done
+unset _pair
+CHECKOUT_CODE_DIR=${CHECKOUT_CODE_DIR:-$HOME/code}
+
+usage() {
+  print -u2 "usage: checkout <n>"
+  print -u2 "       checkout <alias|repo> <n>"
+  print -u2 "       checkout <github-pr-url>"
+  return 2
+}
+
+slug_of() {
+  local url=$1
+  url=${url%%\#*}
+  url=${url%%\?*}
+  url=${url%/}
+  url=${url%.git}
+  case $url in
+    git@*) url=${url#git@}; url=${url/://} ;;
+    ssh://*) url=${url#ssh://}; url=${url#*@} ;;
+    git://*) url=${url#git://} ;;
+    http://*|https://*) url=${url#*://}; url=${url#www.} ;;
+  esac
+  local -a p
+  p=(${(s:/:)url})
+  (( $#p >= 3 )) && print -r -- "$p[2]/$p[3]"
+}
+
+checkout() {
+  local arg=$1 pr=$2
+  local slug root origin current_slug needle needle_l needle_dash
+  local name name_l name_dash line org out title prev shortsha gitdir dir
+  local raw rest repo_name pick c repo
+  local opened_from_clone=0 in_cursor=0
+  local -a repos exact ci_dash substr picks preferred fallback candidates _parts
+
+  if [[ -z $arg || -n $3 ]]; then
+    usage
+    return
+  fi
+
+  if [[ -z $pr ]]; then
+    if [[ $arg == [0-9]## ]]; then
+      pr=$arg
+      if ! root=$(git rev-parse --show-toplevel 2>/dev/null); then
+        print -u2 "checkout: not in a git repo (needed for a bare PR number)"
+        return 1
+      fi
+      origin=$(git -C "$root" remote get-url origin 2>/dev/null) || origin=
+      slug=$(slug_of "$origin")
+      if [[ -z $slug ]]; then
+        print -u2 "checkout: no origin remote in $root"
+        return 1
+      fi
+    elif [[ $arg == (http|https)://* ]]; then
+      raw=${arg%%\#*}
+      raw=${raw%%\?*}
+      raw=${raw%/}
+      rest=${raw#*://}
+      rest=${rest#www.}
+      if [[ $rest != github.com/* ]]; then
+        print -u2 "checkout: not a GitHub pull request URL"
+        return 2
+      fi
+      rest=${rest#github.com/}
+      _parts=(${(s:/:)rest})
+      if (( $#_parts < 4 )) || [[ $_parts[3] != pull || $_parts[4] != [0-9]## ]]; then
+        print -u2 "checkout: not a GitHub pull request URL"
+        return 2
+      fi
+      slug="$_parts[1]/$_parts[2]"
+      pr=$_parts[4]
+    else
+      usage
+      return
+    fi
+  else
+    if [[ $pr != [0-9]## ]]; then
+      usage
+      return
+    fi
+    if (( ${+CHECKOUT_ALIASES[$arg]} )); then
+      slug=${CHECKOUT_ALIASES[$arg]}
+    elif [[ $arg == [^/]##/[^/]## ]]; then
+      slug=$arg
+    else
+      (( $+commands[gh] )) || { print -u2 "checkout: gh CLI not found (needed to search repos for '$arg')"; return 127; }
+
+      out=$(gh repo list --limit 200 --json nameWithOwner -q '.[].nameWithOwner') || {
+        print -u2 "checkout: failed to list GitHub repos"
+        return 1
+      }
+      repos=(${(f)out})
+      if out=$(gh api user/orgs --jq '.[].login' 2>/dev/null); then
+        for org in ${(f)out}; do
+          [[ -n $org ]] || continue
+          if line=$(gh repo list "$org" --limit 200 --json nameWithOwner -q '.[].nameWithOwner' 2>/dev/null); then
+            repos+=(${(f)line})
+          fi
+        done
+      fi
+      repos=(${(u)repos})
+
+      needle=$arg
+      needle_l=${(L)needle}
+      needle_dash=${needle_l//-/}
+
+      for repo in $repos; do
+        [[ -n $repo ]] || continue
+        name=${repo##*/}
+        name_l=${(L)name}
+        name_dash=${name_l//-/}
+        if [[ $name == "$needle" ]]; then
+          exact+=$repo
+        elif [[ $name_l == "$needle_l" || ( -n $needle_dash && $name_dash == "$needle_dash" ) ]]; then
+          ci_dash+=$repo
+        elif [[ $name_l == *"$needle_l"* || ( -n $needle_dash && $name_dash == *"$needle_dash"* ) ]]; then
+          substr+=$repo
+        fi
+      done
+
+      if (( $#exact )); then
+        picks=($exact)
+      elif (( $#ci_dash )); then
+        picks=($ci_dash)
+      else
+        picks=($substr)
+      fi
+
+      if (( $#picks == 0 )); then
+        print -u2 "checkout: no repo matching '$arg' found"
+        return 1
+      fi
+      if (( $#picks > 1 )); then
+        print -u2 "checkout: several repos match '$arg':"
+        for repo in $picks; do
+          print -u2 "  $repo"
+        done
+        return 1
+      fi
+
+      slug=$picks[1]
+    fi
+  fi
+
+  if root=$(git rev-parse --show-toplevel 2>/dev/null); then
+    origin=$(git -C "$root" remote get-url origin 2>/dev/null) || origin=
+    current_slug=$(slug_of "$origin")
+    if [[ ${(L)current_slug} != ${(L)slug} ]]; then
+      print -u2 "checkout: you're in ${current_slug:-an unknown repo}, but this PR is for $slug"
+      return 1
+    fi
+  else
+    opened_from_clone=1
+    local base=$CHECKOUT_CODE_DIR
+    if [[ -d $base ]]; then
+      while IFS= read -r -d '' gitdir; do
+        dir=${gitdir%/.git}
+        [[ -d $gitdir ]] || continue
+        origin=$(git -C "$dir" remote get-url origin 2>/dev/null) || continue
+        current_slug=$(slug_of "$origin")
+        [[ ${(L)current_slug} == ${(L)slug} ]] || continue
+        if [[ $dir == */.t3(|/*) || $dir == *.children* ]]; then
+          fallback+=$dir
+        else
+          preferred+=$dir
+        fi
+      done < <(find "$base" -maxdepth 3 -name .git -print0 2>/dev/null)
+    fi
+    if (( $#preferred )); then
+      candidates=($preferred)
+    else
+      candidates=($fallback)
+    fi
+    if (( $#candidates == 0 )); then
+      print -u2 "checkout: no local clone of $slug found under $base; clone it first"
+      return 1
+    fi
+    if (( $#candidates == 1 )); then
+      root=$candidates[1]
+    else
+      repo_name=${slug##*/}
+      pick=
+      for c in $candidates; do
+        if [[ ${c:t} == $repo_name ]]; then
+          if [[ -z $pick || $#c -lt $#pick ]]; then
+            pick=$c
+          fi
+        fi
+      done
+      if [[ -z $pick ]]; then
+        pick=$candidates[1]
+        for c in $candidates; do
+          (( $#c < $#pick )) && pick=$c
+        done
+      fi
+      root=$pick
+    fi
+  fi
+
+  (( $+commands[gh] )) || { print -u2 "checkout: gh CLI not found"; return 127; }
+  (( $+commands[git] )) || { print -u2 "checkout: git not found"; return 127; }
+
+  title=$(gh pr view "$pr" --repo "$slug" --json number,title,headRefName -q .title 2>/dev/null) || {
+    print -u2 "checkout: could not find PR ${slug}#${pr}"
+    return 1
+  }
+
+  if [[ -n $(git -C "$root" status --porcelain) ]]; then
+    print -u2 "checkout: $root has uncommitted changes; commit or stash them first"
+    return 1
+  fi
+
+  prev=$(git -C "$root" symbolic-ref --short -q HEAD) || prev=$(git -C "$root" rev-parse --short HEAD)
+
+  git -C "$root" fetch origin "pull/${pr}/head" || {
+    print -u2 "checkout: failed to fetch pull/${pr}/head from $slug"
+    return 1
+  }
+  git -C "$root" checkout --detach FETCH_HEAD || {
+    print -u2 "checkout: failed to detach at FETCH_HEAD"
+    return 1
+  }
+  shortsha=$(git -C "$root" rev-parse --short HEAD)
+  print -r -- "checkout: ${slug}#${pr} \"${title}\" detached at ${shortsha}; back with: git checkout ${prev}"
+
+  if [[ $TERM_PROGRAM == vscode && -n ${(k)parameters[(I)CURSOR_*]} ]]; then
+    in_cursor=1
+  fi
+  if (( !in_cursor || opened_from_clone )); then
+    if (( $+commands[cursor] )); then
+      cursor "$root"
+    else
+      print -u2 "checkout: open $root in cursor to review"
+    fi
+  fi
+}
+
+checkout "$@"

@@ -27,6 +27,16 @@ Some skills ship scripts with their own setup (for example `npm install` for `vi
 
 Cursor cloud VMs use `scripts/cloud-bootstrap.sh`.
 
+## checkout
+
+`checkout` detaches a GitHub PR's head in your local clone and opens Cursor there, so Cursor's GitHub PR extension can review it. Install it on a Mac with zsh, `git` and `gh`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Roho7/skills/main/bin/install-checkout.sh | zsh
+```
+
+Optionally set `CHECKOUT_REPOS` (`alias=owner/repo` pairs) and `CHECKOUT_CODE_DIR` (where it looks for clones outside a repo) in `~/.zshrc`; the installer prints both lines.
+
 ## Skills
 
 <!-- skills:start -->
