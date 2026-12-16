@@ -29,15 +29,13 @@ Cursor cloud VMs use `scripts/cloud-bootstrap.sh`.
 
 ## checkout
 
-`bin/checkout` detaches a GitHub PR's head in your local clone and opens Cursor there, so Cursor's GitHub PR extension can review it. It needs zsh, `git` and `gh`. Put it on PATH from your shell rc, and set your aliases and clone root there:
+`checkout` detaches a GitHub PR's head in your local clone and opens Cursor there, so Cursor's GitHub PR extension can review it. Install it on a Mac with zsh, `git` and `gh`:
 
 ```bash
-export PATH="/path/to/skills/bin:$PATH"
-export CHECKOUT_REPOS="op=owner/repo-one gp=owner/repo-two"   # alias=owner/repo pairs
-export CHECKOUT_CODE_DIR="$HOME/code"                          # searched for clones when you run checkout outside a repo
+curl -fsSL https://raw.githubusercontent.com/Roho7/skills/main/bin/install-checkout.sh | zsh
 ```
 
-Run it as `checkout <n>`, `checkout <alias|repo> <n>` or `checkout <github-pr-url>`.
+Optionally set `CHECKOUT_REPOS` (`alias=owner/repo` pairs) and `CHECKOUT_CODE_DIR` (where it looks for clones outside a repo) in `~/.zshrc`; the installer prints both lines.
 
 ## Skills
 
