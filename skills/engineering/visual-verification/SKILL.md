@@ -7,7 +7,7 @@ compatibility: Requires Node 22+, Google Chrome or Chromium, ffmpeg, and git; gh
 
 `shot` drives a persistent Chrome (one tab per git worktree), takes screenshots shrunk to the smallest size their text stays legible at, records GIF demos, and publishes images for PRs. Every command prints one JSON object (with `next`) and exits non-zero on failure. `shot <command> --help` has the details.
 
-If the repo has Playwright, Cypress or Storybook tests near the change, run them first, and add a case when the change is testable there. They are the regression gate. `shot` supplies the evidence (snapshots, screenshots, GIFs, PR images) and covers flows the suite doesn't. Don't add a browser test dependency to the project for a one-off probe.
+The repo's own rules decide which tests run. `shot` supplies the evidence (snapshots, screenshots, GIFs, PR images) and covers flows the suite doesn't. Don't add a browser test dependency to the project for a one-off probe.
 
 ## Setup
 
